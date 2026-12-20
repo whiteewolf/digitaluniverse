@@ -13,10 +13,11 @@ const STATE_PATH = path.join(STATE_DIR, 'portal-state.json');
 const PUBLIC = path.join(__dirname, 'public');
 const SHIFT_URL = process.env.SHIFTMASTER_URL || 'https://shift.ilieff.me';
 const MOTOR_URL = process.env.MOTORVAULT_URL || '';
+const AURA_URL = process.env.AURA_URL || 'https://aura.ilieff.me';
 const MAX_BODY = 8192;
-const PROJECTS = {shift:{name:'ShiftMaster',url:SHIFT_URL},motor:{name:'MotorVault',url:MOTOR_URL}};
+const PROJECTS = {shift:{name:'ShiftMaster',url:SHIFT_URL},motor:{name:'MotorVault',url:MOTOR_URL},aura:{name:'AURA OS',url:AURA_URL}};
 const LEVELS = ['operational','degraded','restoring','major','unavailable'];
-const DEFAULT_PROJECTS = {shift:{level:'operational',locked:false,mode:'manual',note:''},motor:{level:'operational',locked:false,mode:'manual',note:''}};
+const DEFAULT_PROJECTS = {shift:{level:'operational',locked:false,mode:'manual',note:''},motor:{level:'operational',locked:false,mode:'manual',note:''},aura:{level:'operational',locked:false,mode:'manual',note:''}};
 function normalizeProject(value,defaultValue){
   const v=(value&&typeof value==='object')?value:{};
   return {level:LEVELS.includes(v.level)?v.level:defaultValue.level,locked:!!v.locked,mode:v.mode==='automatic'?'automatic':'manual',note:typeof v.note==='string'?v.note.slice(0,160):'',updated:Number.isFinite(v.updated)?v.updated:0};
@@ -55,7 +56,7 @@ async function publicProjects(force=false){
 // Universe Control 1.2 — persistent, owner-managed public metadata.
 const NETWORK_LEVELS=LEVELS;
 const THEMES=['cosmic','aurora','ember','violet','arctic'];
-const PROJECT_META={shift:{version:'5.2.1',headline:'Умно управление на смени',features:['Календар и графици','Mission Control','Achievement Vault','Админ управление'],accent:'#59d9ff'},motor:{version:'2.0',headline:'Твоят автомобилен команден център',features:['Автомобилен гараж','История на обслужване','Разходи и гориво','Снимки и документи'],accent:'#fb8a71'}};
+const PROJECT_META={shift:{version:'5.2.1',headline:'Умно управление на смени',features:['Календар и графици','Mission Control','Achievement Vault','Админ управление'],accent:'#59d9ff'},motor:{version:'2.0',headline:'Твоят автомобилен команден център',features:['Автомобилен гараж','История на обслужване','Разходи и гориво','Снимки и документи'],accent:'#fb8a71'},aura:{version:'1.1',headline:'Твоята персонална интелигентна вселена',features:['Daily Intelligence','ECHO & SIGNAL','Subscription Radar','WATCHTOWER & SCENES'],accent:'#af8cff'}};
 const INIT_UNIVERSE={theme:'cosmic',spotlight:'shift',announcement:'',projects:{},releases:[],activity:[],feedback:[],checks:[],news:[]};
 function universeConfig(){
  const value=state.universe||{};
@@ -133,7 +134,7 @@ const server=http.createServer(async(req,res)=>{
  try {
   const url=new URL(req.url,'http://localhost'); const pathname=url.pathname; const admin=isAdmin(req);
 
-  if(req.method==='GET' && pathname==='/api/universe') {if(state.locked&&!admin)return json(res,423,{error:'Порталът е заключен.'});const projects=await publicProjects();void recordChecks();const universe=publicUniverse();for(const id of ['shift','motor']){if(projects[id].source==='automatic'&&allowedRemote(projects[id].url)){try{const remote=await requestJson(projects[id].url.replace(/\/$/,'')+'/api/public-meta');if(typeof remote.version==='string'&&remote.version.length<=30)universe.projects[id].version=remote.version;}catch{}}}return json(res,200,{...universe,status:projects});}
+  if(req.method==='GET' && pathname==='/api/universe') {if(state.locked&&!admin)return json(res,423,{error:'Порталът е заключен.'});const projects=await publicProjects();void recordChecks();const universe=publicUniverse();for(const id of ['shift','motor','aura']){if(projects[id].source==='automatic'&&allowedRemote(projects[id].url)){try{const remote=await requestJson(projects[id].url.replace(/\/$/,'')+'/api/public-meta');if(typeof remote.version==='string'&&remote.version.length<=30)universe.projects[id].version=remote.version;}catch{}}}return json(res,200,{...universe,status:projects});}
   if(req.method==='GET' && pathname==='/api/universe/history') return (state.locked&&!admin)?json(res,423,{error:'Порталът е заключен.'}):json(res,200,{uptime:uptimeStats(),activity:(state.universe?.activity||[]).filter(x=>!String(x.event).includes('Feedback')).slice(-70).reverse()});
   if(req.method==='GET' && pathname==='/api/universe/owner')return admin?json(res,200,{...publicUniverse(),feedback:(state.universe?.feedback||[]).slice(-100).reverse(),activity:(state.universe?.activity||[]).slice(-100).reverse()}):json(res,401,{error:'Нужен е администраторски достъп.'});
   if(req.method==='POST' && pathname==='/api/universe/feedback'){
@@ -172,7 +173,7 @@ const server=http.createServer(async(req,res)=>{
     return json(res,200,{ok:true});
   }
 
-  if(req.method==='GET' && pathname==='/api/site') return json(res,200,{locked: !!state.locked,message:state.message,changed:state.changed,admin,shiftUrl:SHIFT_URL,motorUrl:MOTOR_URL});
+  if(req.method==='GET' && pathname==='/api/site') return json(res,200,{locked: !!state.locked,message:state.message,changed:state.changed,admin,shiftUrl:SHIFT_URL,motorUrl:MOTOR_URL,auraUrl:AURA_URL});
   if(req.method==='GET' && pathname==='/api/admin') return admin?json(res,200,{locked:!!state.locked,message:state.message,changed:state.changed,projects:projectSettings()}):json(res,401,{error:'Не сте влезли като администратор.'});
   if(req.method==='GET' && pathname==='/api/projects') {
     if(state.locked&&!admin)return json(res,423,{error:'Порталът е заключен.'});
