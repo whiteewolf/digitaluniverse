@@ -1,0 +1,1 @@
+fetch('/api/site',{cache:'no-store'}).then(r=>r.json()).then(d=>{const el=document.getElementById('lockMessage');if(d.message)el.textContent=d.message;if(!d.locked)location.replace('/');}).catch(()=>{});
