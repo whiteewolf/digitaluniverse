@@ -26,8 +26,14 @@ function saveState(next) {
   fs.renameSync(tmp, STATE_PATH);
   state = next;
 }
+function cspForHtml(body) {
+  const html = Buffer.isBuffer(body) ? body.toString('utf8') : String(body);
+  const styles = [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map(x => "'sha256-"+crypto.createHash('sha256').update(x[1]).digest('base64')+"'");
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(x => "'sha256-"+crypto.createHash('sha256').update(x[1]).digest('base64')+"'");
+  return "default-src 'self'; img-src 'self' data:; connect-src 'self'; style-src 'self' "+styles.join(' ')+"; script-src 'self' "+scripts.join(' ')+"; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+}
 function send(res, code, body, type='text/html; charset=utf-8', headers={}) {
-  res.writeHead(code, {'Content-Type':type, 'Cache-Control':'no-store, max-age=0', 'X-Content-Type-Options':'nosniff', 'Referrer-Policy':'no-referrer', 'X-Frame-Options':'DENY', 'Content-Security-Policy':"default-src 'self'; img-src 'self' data:; connect-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'", ...headers}); res.end(body);
+  res.writeHead(code, {'Content-Type':type, 'Cache-Control':'no-store, max-age=0', 'X-Content-Type-Options':'nosniff', 'Referrer-Policy':'no-referrer', 'X-Frame-Options':'DENY', 'Content-Security-Policy':cspForHtml(body), ...headers}); res.end(body);
 }
 const json = (res, code, value, headers) => send(res, code, JSON.stringify(value), 'application/json; charset=utf-8', headers);
 function safeEqual(a,b) { const x=crypto.createHash('sha256').update(a).digest(); const y=crypto.createHash('sha256').update(b).digest(); return crypto.timingSafeEqual(x,y); }
